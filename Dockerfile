@@ -6,6 +6,9 @@ WORKDIR /app
 RUN apt-get update \
   && apt-get install -y --no-install-recommends openssl \
   && rm -rf /var/lib/apt/lists/*
+# Misma versión de npm que generó package-lock.json: la npm 10 de node:22 lo
+# resuelve distinto y `npm ci` lo rechaza como desincronizado.
+RUN npm install -g npm@11.20.0
 
 COPY package.json package-lock.json ./
 # El postinstall genera el cliente de Prisma: necesita el esquema.
