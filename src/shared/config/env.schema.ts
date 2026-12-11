@@ -150,7 +150,7 @@ export const envSchema = z
     // las operaciones son seguras ante ejecuciones simultáneas.
     JOBS_ENABLED: optional(z.enum(['true', 'false']).transform((value) => value === 'true')),
 
-    // Correo. Sin SMTP_HOST (solo fuera de producción) los correos se escriben en el log.
+    // Correo. Sin SMTP_HOST los correos se escriben en el log.
     SMTP_HOST: optional(z.string()),
     SMTP_PORT: optional(z.coerce.number().int().min(1).max(65535)),
     SMTP_USER: optional(z.string()),
@@ -171,18 +171,8 @@ export const envSchema = z
       ), 'CLOUDINARY_API_SECRET', 'Falta el secreto de Cloudinary');
     }
 
-    // Wompi: las cuatro llaves van juntas y deben ser del mismo ambiente que la URL.
-    const wompi = {
-      WOMPI_PUBLIC_KEY: env.WOMPI_PUBLIC_KEY,
-      WOMPI_PRIVATE_KEY: env.WOMPI_PRIVATE_KEY,
-      WOMPI_EVENTS_SECRET: env.WOMPI_EVENTS_SECRET,
-      WOMPI_INTEGRITY_SECRET: env.WOMPI_INTEGRITY_SECRET,
-    };
-    const configured = Object.values(wompi).some(Boolean);
-    if (configured || env.NODE_ENV === 'production') {
-      for (const [key, value] of Object.entries(wompi)) {
-        require(Boolean(value), key, 'Faltan llaves de Wompi (se configuran las cuatro juntas)');
-      }
+    // Wompi: las llaves definidas deben ser del mismo ambiente que la URL.
+    {
       const sandbox = env.WOMPI_API_URL.includes('sandbox');
       const prefixes: [string, string | undefined, string, string][] = [
         ['WOMPI_PUBLIC_KEY', env.WOMPI_PUBLIC_KEY, 'pub_test_', 'pub_prod_'],
@@ -213,10 +203,6 @@ export const envSchema = z
     require(!PLACEHOLDER_SECRET.test(
       env.JWT_ACCESS_SECRET,
     ), 'JWT_ACCESS_SECRET', 'En producción no se puede usar el valor de ejemplo');
-    require(Boolean(
-      env.SMTP_HOST,
-    ), 'SMTP_HOST', 'En producción los correos deben enviarse por SMTP');
-    require(Boolean(env.EMAIL_FROM), 'EMAIL_FROM', 'En producción debe definirse el remitente');
     require(!env.STOREFRONT_REVALIDATE_SECRET ||
       !PLACEHOLDER_SECRET.test(
         env.STOREFRONT_REVALIDATE_SECRET,

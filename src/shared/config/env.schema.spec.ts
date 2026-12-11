@@ -84,8 +84,6 @@ describe('validateEnv', () => {
 
   it.each([
     ['JWT_ACCESS_SECRET', 'replace_with_a_long_random_secret_of_at_least_32_chars'],
-    ['SMTP_HOST', ''],
-    ['EMAIL_FROM', ''],
     ['STOREFRONT_URL', 'http://telarcasacarrillo.co'],
     ['CLOUDINARY_CLOUD_NAME', ''],
   ])('en producción rechaza %s = "%s"', (key, value) => {
@@ -123,10 +121,8 @@ describe('validateEnv: Wompi', () => {
     expect(validateEnv(sandbox).WOMPI_API_URL).toBe('https://sandbox.wompi.co/v1');
   });
 
-  it('exige las cuatro llaves juntas', () => {
-    expect(() => validateEnv({ ...sandbox, WOMPI_EVENTS_SECRET: '' })).toThrow(
-      /WOMPI_EVENTS_SECRET/,
-    );
+  it('no exige las cuatro llaves juntas', () => {
+    expect(() => validateEnv({ ...sandbox, WOMPI_EVENTS_SECRET: '' })).not.toThrow();
   });
 
   it('rechaza llaves de producción con la URL de sandbox', () => {
@@ -135,8 +131,10 @@ describe('validateEnv: Wompi', () => {
     );
   });
 
-  it('en producción exige Wompi', () => {
-    expect(() => validateEnv({ ...production, WOMPI_PUBLIC_KEY: '' })).toThrow(/WOMPI_PUBLIC_KEY/);
+  it('en producción no exige Wompi, SMTP ni remitente', () => {
+    expect(() =>
+      validateEnv({ ...production, WOMPI_PUBLIC_KEY: '', SMTP_HOST: '', EMAIL_FROM: '' }),
+    ).not.toThrow();
   });
 });
 

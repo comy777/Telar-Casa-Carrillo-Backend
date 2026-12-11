@@ -44,7 +44,7 @@ import {
         const privateKey = config.get('WOMPI_PRIVATE_KEY', { infer: true });
         const eventsSecret = config.get('WOMPI_EVENTS_SECRET', { infer: true });
         const integritySecret = config.get('WOMPI_INTEGRITY_SECRET', { infer: true });
-        // La validación del entorno exige las cuatro juntas (y en producción, siempre).
+        // Sin las cuatro llaves los pagos quedan deshabilitados.
         if (!publicKey || !privateKey || !eventsSecret || !integritySecret) {
           return new DisabledPaymentGateway();
         }
