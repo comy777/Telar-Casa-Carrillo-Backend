@@ -15,13 +15,14 @@ import { MAX_IMAGE_BYTES } from '../../../shared/application/image-storage';
  * Recibe un archivo `file` en multipart/form-data, en memoria y con límite de
  * tamaño (multer responde 413 si se supera). El tipo real se valida por su
  * contenido en el caso de uso, no por el Content-Type que manda el cliente.
+ * `fields` acota los campos de texto que acompañan al archivo.
  */
-export const AcceptsImage = (bodyType: new () => object) =>
+export const AcceptsImage = (bodyType: new () => object, { fields = 10 } = {}) =>
   applyDecorators(
     UseInterceptors(
       FileInterceptor('file', {
         storage: memoryStorage(),
-        limits: { fileSize: MAX_IMAGE_BYTES, files: 1, fields: 10, parts: 12 },
+        limits: { fileSize: MAX_IMAGE_BYTES, files: 1, fields, parts: fields + 2 },
       }),
     ),
     ApiConsumes('multipart/form-data'),

@@ -884,3 +884,45 @@ model QuoteRequest {
 
   @@index([status, createdAt])
 }
+
+/// Cómo se convierte la imagen en pieza: litofanía (a contraluz), relieve o silueta.
+enum PrintMode {
+  LITHOPHANE
+  RELIEF
+  SILHOUETTE
+}
+
+enum PrintMaterial {
+  PLA
+  PETG
+  RESIN
+}
+
+/// Solicitud de cotización de una impresión 3D hecha a partir de una imagen.
+model PrintQuoteRequest {
+  id            String        @id @default(uuid()) @db.Uuid
+  name          String
+  email         String
+  phone         String
+  mode          PrintMode
+  material      PrintMaterial
+  /// "#rrggbb".
+  color         String
+  widthMm       Int
+  heightMm      Int
+  /// Altura máxima del relieve sobre la base, en mm, con un decimal.
+  depthMm       Float
+  invert        Boolean       @default(false)
+  quantity      Int
+  message       String?
+  imageUrl      String
+  imageKey      String
+  consentAt     DateTime
+  policyVersion String?
+  status        QuoteStatus   @default(NEW)
+  adminNotes    String?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  @@index([status, createdAt])
+}
