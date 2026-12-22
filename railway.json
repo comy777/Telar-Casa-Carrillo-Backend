@@ -5,6 +5,7 @@
     "dockerfilePath": "Dockerfile"
   },
   "deploy": {
+    "startCommand": "node dist/main",
     "preDeployCommand": ["npm run release"],
     "healthcheckPath": "/api/health",
     "healthcheckTimeout": 120,
