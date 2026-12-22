@@ -10,6 +10,7 @@ import type { QuoteStatus } from '../../venue/domain/venue';
 import {
   changePrintQuote,
   newPrintQuote,
+  nextStep,
   PRINT_MODE_LABELS,
   type PrintMode,
   type PrintQuoteChanges,
@@ -98,7 +99,7 @@ export class PrintQuoteDesk {
         text: [
           `Hola, ${quote.name}.`,
           '',
-          'Recibimos tu imagen y los detalles de la pieza que quieres imprimir en Telar Casa Carrillo. La familia revisará el archivo y te contactará por correo o teléfono con la cotización.',
+          `Recibimos tu imagen y los detalles de la pieza que quieres imprimir en Telar Casa Carrillo. ${nextStep(quote.mode)}`,
           '',
           'Esto fue lo que nos enviaste:',
           '',

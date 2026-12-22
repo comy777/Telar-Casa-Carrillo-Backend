@@ -885,11 +885,12 @@ model QuoteRequest {
   @@index([status, createdAt])
 }
 
-/// Cómo se convierte la imagen en pieza: litofanía (a contraluz), relieve o silueta.
+/// Cómo se convierte la imagen en pieza: litofanía (a contraluz), relieve, silueta o figura.
 enum PrintMode {
   LITHOPHANE
   RELIEF
   SILHOUETTE
+  FIGURINE
 }
 
 enum PrintMaterial {
@@ -908,10 +909,12 @@ model PrintQuoteRequest {
   material      PrintMaterial
   /// "#rrggbb".
   color         String
-  widthMm       Int
+  /// Solo placas.
+  widthMm       Int?
+  /// Alto de la placa o altura de la figura.
   heightMm      Int
-  /// Altura máxima del relieve sobre la base, en mm, con un decimal.
-  depthMm       Float
+  /// Solo placas: altura máxima del relieve sobre la base, en mm, con un decimal.
+  depthMm       Float?
   invert        Boolean       @default(false)
   quantity      Int
   message       String?

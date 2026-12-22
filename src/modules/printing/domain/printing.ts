@@ -4,14 +4,24 @@ import { QUOTE_STATUSES, type QuoteStatus } from '../../venue/domain/venue';
 
 /**
  * Impresión 3D a partir de una imagen: quien la pide sube la imagen, elige cómo convertirla
- * en pieza (litofanía, relieve o silueta), el material y las medidas, y la familia cotiza.
+ * en pieza (litofanía, relieve, silueta o figura), el material y las medidas, y la familia cotiza.
  * Reglas puras: sin Nest, sin Prisma.
  */
 
-/** LITHOPHANE: placa translúcida que revela la imagen a contraluz. RELIEF: los tonos se vuelven
- * alturas. SILHOUETTE: solo la forma, a dos alturas. */
-export const PRINT_MODES = ['LITHOPHANE', 'RELIEF', 'SILHOUETTE'] as const;
+/**
+ * Placas que salen directo de la imagen (la tienda las muestra en 3D al instante).
+ * LITHOPHANE: placa translúcida que revela la imagen a contraluz. RELIEF: los tonos se vuelven
+ * alturas. SILHOUETTE: solo la forma, a dos alturas.
+ */
+export const PLATE_MODES = ['LITHOPHANE', 'RELIEF', 'SILHOUETTE'] as const;
+export type PlateMode = (typeof PLATE_MODES)[number];
+
+/** FIGURINE: figura de bulto a partir de la imagen. La diseña la familia y la presenta con el costo. */
+export const PRINT_MODES = [...PLATE_MODES, 'FIGURINE'] as const;
 export type PrintMode = (typeof PRINT_MODES)[number];
+
+export const isPlate = (mode: PrintMode): mode is PlateMode =>
+  (PLATE_MODES as readonly PrintMode[]).includes(mode);
 
 export const PRINT_MATERIALS = ['PLA', 'PETG', 'RESIN'] as const;
 export type PrintMaterial = (typeof PRINT_MATERIALS)[number];
@@ -20,6 +30,7 @@ export const PRINT_MODE_LABELS: Record<PrintMode, string> = {
   LITHOPHANE: 'Litofanía',
   RELIEF: 'Relieve',
   SILHOUETTE: 'Silueta',
+  FIGURINE: 'Figura 3D',
 };
 
 export const PRINT_MATERIAL_LABELS: Record<PrintMaterial, string> = {
@@ -33,7 +44,7 @@ export const PRINT_MATERIAL_LABELS: Record<PrintMaterial, string> = {
  * para que la luz pase sin que se rompa; el relieve y la silueta, una placa firme. La vista 3D
  * de la tienda usa los mismos valores (apps/storefront/src/features/impresion-3d/relieve.ts).
  */
-export const PRINT_BASE_MM: Record<PrintMode, number> = {
+export const PRINT_BASE_MM: Record<PlateMode, number> = {
   LITHOPHANE: 0.8,
   RELIEF: 2,
   SILHOUETTE: 1.5,
@@ -55,11 +66,13 @@ export interface PrintQuoteProps {
   material: PrintMaterial;
   /** "#rrggbb". */
   color: string;
-  widthMm: number;
+  /** Solo placas. */
+  widthMm: number | null;
+  /** Alto de la placa o altura de la figura. */
   heightMm: number;
-  /** Altura máxima del relieve sobre la base, con un decimal. */
-  depthMm: number;
-  /** Si los tonos claros (en vez de los oscuros) quedan arriba. */
+  /** Solo placas: altura máxima del relieve sobre la base, con un decimal. */
+  depthMm: number | null;
+  /** Solo placas: si los tonos claros (en vez de los oscuros) quedan arriba. */
   invert: boolean;
   quantity: number;
   message: string | null;
@@ -80,9 +93,9 @@ export interface PrintQuoteInput {
   mode: PrintMode;
   material: PrintMaterial;
   color: string;
-  widthMm: number;
+  widthMm?: number | null;
   heightMm: number;
-  depthMm: number;
+  depthMm?: number | null;
   invert?: boolean | null;
   quantity: number;
   message?: string | null;
@@ -113,8 +126,14 @@ function oneOf<T extends string>(value: T, allowed: readonly T[], code: string, 
   return value;
 }
 
-function whole(value: number, min: number, max: number, field: string, label: string): number {
-  if (!Number.isInteger(value) || value < min || value > max) {
+function whole(
+  value: number | null | undefined,
+  min: number,
+  max: number,
+  field: string,
+  label: string,
+): number {
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < min || value > max) {
     throw new BusinessRuleViolation(
       `${label} debe ser un entero entre ${min} y ${max}`,
       'INVALID_DIMENSION',
@@ -125,8 +144,14 @@ function whole(value: number, min: number, max: number, field: string, label: st
 }
 
 /** Medida con un decimal (lo que resuelve la impresora). */
-function tenths(value: number, min: number, max: number, field: string, label: string): number {
-  if (!Number.isFinite(value) || value < min || value > max) {
+function tenths(
+  value: number | null | undefined,
+  min: number,
+  max: number,
+  field: string,
+  label: string,
+): number {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < min || value > max) {
     throw new BusinessRuleViolation(
       `${label} debe estar entre ${min} y ${max} mm`,
       'INVALID_DIMENSION',
@@ -140,7 +165,9 @@ function tenths(value: number, min: number, max: number, field: string, label: s
  * Valida una solicitud de impresión 3D:
  * - consentimiento obligatorio (Ley 1581), correo válido y teléfono;
  * - modo y material conocidos, color "#rrggbb";
- * - medidas dentro de lo que imprime el taller y cantidad razonable.
+ * - medidas dentro de lo que imprime el taller y cantidad razonable;
+ * - una placa exige ancho, alto y relieve; una figura, solo su altura (el resto lo define el
+ *   diseño, así que se ignora).
  */
 export function validatePrintQuote(input: PrintQuoteInput): ValidPrintQuote {
   if (!input.acceptPrivacy) {
@@ -153,17 +180,21 @@ export function validatePrintQuote(input: PrintQuoteInput): ValidPrintQuote {
     });
   }
   const { sideMm, depthMm, quantity } = PRINT_LIMITS;
+  const mode = oneOf(input.mode, PRINT_MODES, 'INVALID_PRINT_MODE', 'Tipo de pieza');
+  const plate = isPlate(mode);
   return {
     name: text(input.name, 'nombre', 120),
     email: normalizeEmail(input.email),
     phone: text(input.phone ?? '', 'teléfono', 30),
-    mode: oneOf(input.mode, PRINT_MODES, 'INVALID_PRINT_MODE', 'Tipo de pieza'),
+    mode,
     material: oneOf(input.material, PRINT_MATERIALS, 'INVALID_MATERIAL', 'Material'),
     color,
-    widthMm: whole(input.widthMm, sideMm.min, sideMm.max, 'widthMm', 'El ancho'),
+    widthMm: plate ? whole(input.widthMm, sideMm.min, sideMm.max, 'widthMm', 'El ancho') : null,
     heightMm: whole(input.heightMm, sideMm.min, sideMm.max, 'heightMm', 'El alto'),
-    depthMm: tenths(input.depthMm, depthMm.min, depthMm.max, 'depthMm', 'El relieve'),
-    invert: input.invert ?? false,
+    depthMm: plate
+      ? tenths(input.depthMm, depthMm.min, depthMm.max, 'depthMm', 'El relieve')
+      : null,
+    invert: plate ? (input.invert ?? false) : false,
     quantity: whole(input.quantity, quantity.min, quantity.max, 'quantity', 'La cantidad'),
     message: optionalText(input.message, 'mensaje', 2000),
   };
@@ -216,12 +247,26 @@ export function changePrintQuote(
 /** "120 × 80 mm, relieve de 3 mm": la medida tal como se le dice a quien la pide. */
 const millimeters = (value: number) => value.toLocaleString('es-CO', { maximumFractionDigits: 1 });
 
+function measures(quote: PrintQuoteProps): string {
+  if (!isPlate(quote.mode) || quote.widthMm === null || quote.depthMm === null) {
+    return `Altura de la figura: ${quote.heightMm} mm`;
+  }
+  return `Medidas: ${quote.widthMm} × ${quote.heightMm} mm, relieve de ${millimeters(quote.depthMm)} mm sobre una base de ${millimeters(PRINT_BASE_MM[quote.mode])} mm`;
+}
+
+/** Qué sigue, en el correo de confirmación: la figura se diseña antes de poder cotizarla. */
+export function nextStep(mode: PrintMode): string {
+  return isPlate(mode)
+    ? 'La familia revisará el archivo y te contactará por correo o teléfono con la cotización.'
+    : 'Pronto nos contactaremos contigo para presentarte el diseño 3D y el costo.';
+}
+
 /** Resumen en texto para los correos (a la tienda y a quien pide la cotización). */
 export function printQuoteSummary(quote: PrintQuoteProps): string {
   const lines = [
     `Pieza: ${PRINT_MODE_LABELS[quote.mode]}${quote.invert ? ' (tonos invertidos)' : ''}`,
     `Material: ${PRINT_MATERIAL_LABELS[quote.material]}, color ${quote.color}`,
-    `Medidas: ${quote.widthMm} × ${quote.heightMm} mm, relieve de ${millimeters(quote.depthMm)} mm sobre una base de ${millimeters(PRINT_BASE_MM[quote.mode])} mm`,
+    measures(quote),
     `Cantidad: ${quote.quantity}`,
     `Imagen: ${quote.imageUrl}`,
     '',

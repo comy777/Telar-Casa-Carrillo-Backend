@@ -17,6 +17,7 @@ import { PaginationQuery } from '../../../shared/presentation/pagination.dto';
 import { ToBoolean } from '../../catalog/presentation/validators';
 import { QUOTE_STATUSES, type QuoteStatus } from '../../venue/domain/venue';
 import {
+  isPlate,
   PRINT_BASE_MM,
   PRINT_LIMITS,
   PRINT_MATERIALS,
@@ -61,31 +62,44 @@ export class PrintQuoteFieldsDto {
   @Matches(/^#[0-9a-fA-F]{6}$/, { message: 'color debe tener la forma #rrggbb' })
   color!: string;
 
-  @ApiProperty({ type: Number, minimum: sideMm.min, maximum: sideMm.max, description: 'mm' })
+  @ApiPropertyOptional({
+    type: Number,
+    minimum: sideMm.min,
+    maximum: sideMm.max,
+    description: 'Ancho en mm. Obligatorio en las placas; en FIGURINE se ignora',
+  })
+  @IsOptional()
   @Type(() => Number)
   @IsInt()
   @Min(sideMm.min)
   @Max(sideMm.max)
-  widthMm!: number;
+  widthMm?: number;
 
-  @ApiProperty({ type: Number, minimum: sideMm.min, maximum: sideMm.max, description: 'mm' })
+  @ApiProperty({
+    type: Number,
+    minimum: sideMm.min,
+    maximum: sideMm.max,
+    description: 'Alto de la placa o altura de la figura, en mm',
+  })
   @Type(() => Number)
   @IsInt()
   @Min(sideMm.min)
   @Max(sideMm.max)
   heightMm!: number;
 
-  @ApiProperty({
+  @ApiPropertyOptional({
     type: Number,
     minimum: depthMm.min,
     maximum: depthMm.max,
-    description: 'Altura máxima del relieve sobre la base, en mm (un decimal)',
+    description:
+      'Altura máxima del relieve sobre la base, en mm (un decimal). Obligatoria en las placas; en FIGURINE se ignora',
   })
+  @IsOptional()
   @Type(() => Number)
   @IsNumber({ maxDecimalPlaces: 1 })
   @Min(depthMm.min)
   @Max(depthMm.max)
-  depthMm!: number;
+  depthMm?: number;
 
   @ApiPropertyOptional({ default: false, description: 'Los tonos claros quedan arriba' })
   @IsOptional()
@@ -161,10 +175,17 @@ export class PrintQuoteResponse {
   @ApiProperty({ enum: PRINT_MODES, enumName: 'PrintMode' }) mode!: PrintMode;
   @ApiProperty({ enum: PRINT_MATERIALS, enumName: 'PrintMaterial' }) material!: PrintMaterial;
   @ApiProperty({ example: '#f4efe6' }) color!: string;
-  @ApiProperty() widthMm!: number;
+  @ApiProperty({ nullable: true, type: Number, description: 'Solo placas' })
+  widthMm!: number | null;
   @ApiProperty() heightMm!: number;
-  @ApiProperty() depthMm!: number;
-  @ApiProperty({ description: 'Grosor de la base bajo el relieve, en mm' }) baseMm!: number;
+  @ApiProperty({ nullable: true, type: Number, description: 'Solo placas' })
+  depthMm!: number | null;
+  @ApiProperty({
+    nullable: true,
+    type: Number,
+    description: 'Solo placas: grosor de la base bajo el relieve, en mm',
+  })
+  baseMm!: number | null;
   @ApiProperty() invert!: boolean;
   @ApiProperty() quantity!: number;
   @ApiProperty({ nullable: true, type: String }) message!: string | null;
@@ -193,7 +214,7 @@ export const toPrintQuoteResponse = (q: PrintQuoteProps): PrintQuoteResponse => 
   widthMm: q.widthMm,
   heightMm: q.heightMm,
   depthMm: q.depthMm,
-  baseMm: PRINT_BASE_MM[q.mode],
+  baseMm: isPlate(q.mode) ? PRINT_BASE_MM[q.mode] : null,
   invert: q.invert,
   quantity: q.quantity,
   message: q.message,

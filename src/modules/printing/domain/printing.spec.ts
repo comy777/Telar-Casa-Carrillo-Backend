@@ -2,6 +2,7 @@ import { BusinessRuleViolation } from '../../../shared/domain/errors';
 import {
   changePrintQuote,
   newPrintQuote,
+  nextStep,
   type PrintQuoteInput,
   printQuoteSummary,
   validatePrintQuote,
@@ -80,6 +81,56 @@ describe('validatePrintQuote', () => {
 
   it('rechaza un correo inválido', () => {
     expect(codeOf(() => validatePrintQuote({ ...base, email: 'ana@' }))).toBe('INVALID_EMAIL');
+  });
+});
+
+describe('figura 3D', () => {
+  const figura: PrintQuoteInput = {
+    ...base,
+    mode: 'FIGURINE',
+    widthMm: undefined,
+    depthMm: undefined,
+    heightMm: 150,
+  };
+
+  it('solo pide la altura: ancho, relieve e inversión no aplican', () => {
+    expect(
+      validatePrintQuote({ ...figura, widthMm: 999, depthMm: 99, invert: true }),
+    ).toMatchObject({
+      mode: 'FIGURINE',
+      heightMm: 150,
+      widthMm: null,
+      depthMm: null,
+      invert: false,
+    });
+  });
+
+  it('la altura sigue dentro de lo que imprime el taller', () => {
+    expect(codeOf(() => validatePrintQuote({ ...figura, heightMm: 400 }))).toBe(
+      'INVALID_DIMENSION',
+    );
+  });
+
+  it('una placa sin ancho o sin relieve no es válida', () => {
+    expect(codeOf(() => validatePrintQuote({ ...base, widthMm: undefined }))).toBe(
+      'INVALID_DIMENSION',
+    );
+    expect(codeOf(() => validatePrintQuote({ ...base, depthMm: null }))).toBe('INVALID_DIMENSION');
+  });
+
+  it('el correo anuncia el diseño y el costo, y el resumen da la altura', () => {
+    const quote = newPrintQuote(
+      validatePrintQuote(figura),
+      { url: 'https://img.example/f.png', key: 'print-quotes/f' },
+      null,
+      NOW,
+    );
+    expect(nextStep('FIGURINE')).toBe(
+      'Pronto nos contactaremos contigo para presentarte el diseño 3D y el costo.',
+    );
+    expect(nextStep('RELIEF')).toContain('cotización');
+    expect(printQuoteSummary(quote)).toContain('Pieza: Figura 3D');
+    expect(printQuoteSummary(quote)).toContain('Altura de la figura: 150 mm');
   });
 });
 
